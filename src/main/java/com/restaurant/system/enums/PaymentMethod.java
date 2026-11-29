@@ -1,6 +1,6 @@
 package com.restaurant.system.enums;
 
-public enum PaymentStaus {
+public enum PaymentMethod {
     CASH,
     SIMULATE_CARD,
 }
