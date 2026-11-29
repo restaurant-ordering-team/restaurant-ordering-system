@@ -9,7 +9,9 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 
@@ -53,6 +55,12 @@ public class UserEntity {
             inverseJoinColumns = @JoinColumn(name = "role_id")
     )
     private Set<RolesEntity> roles = new HashSet<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "user_id")
+    private List<OrderEntity> orders = new ArrayList<>();
+
+
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
