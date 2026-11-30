@@ -3,6 +3,7 @@ package com.restaurant.system.entity;
 import com.restaurant.system.enums.TablesStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
@@ -15,6 +16,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 @Data
+@Builder
 public class RestaurantTablesEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
