@@ -18,10 +18,11 @@ public class RolesEntity {
     private int id;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, name = "name")
+    @Column(nullable = false, name = "name", unique = true)
     private RoleUser name;
 
-    public RolesEntity(RoleUser name) {
+    public RolesEntity(RoleUser name){
         this.name = name;
     }
+
 }

@@ -1,0 +1,325 @@
+package com.restaurant.system;
+
+import com.restaurant.system.config.CloudService;
+import com.restaurant.system.entity.UserEntity;
+import com.restaurant.system.enums.roles.RoleUser;
+import com.restaurant.system.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDateTime;
+import java.util.Map;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@Transactional
+class ControllerApiIntegrationTest {
+
+    @Autowired
+    private WebApplicationContext context;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @MockitoBean
+    private CloudService cloudService;
+
+    @Value("${app.admin.username}")
+    private String adminUsername;
+
+    @Value("${app.admin.password}")
+    private String adminPassword;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuildersCompat.build(context);
+    }
+
+    private String loginAndGetToken(String username, String password) throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "username", username,
+                "password", password
+        ));
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andReturn();
+
+        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
+        return root.get("data").get("token").asText();
+    }
+
+    @Test
+    void authRegisterLoginLogoutAndTestEndpointsWorkSmoothly() throws Exception {
+        // Register new user
+        String registerBody = objectMapper.writeValueAsString(Map.of(
+                "username", "test_customer_01",
+                "password", "Password123!"
+        ));
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true));
+
+        // Login with invalid password returns 401 (not 500!)
+        String badLoginBody = objectMapper.writeValueAsString(Map.of(
+                "username", "test_customer_01",
+                "password", "WrongPass123!"
+        ));
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(badLoginBody))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // Login with valid credentials
+        String userToken = loginAndGetToken("test_customer_01", "Password123!");
+
+        // User can access /user/profile and /api/users/me, but NOT /admin/dashboard or GET /api/users
+        mockMvc.perform(get("/user/profile")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user").value("test_customer_01"));
+
+        mockMvc.perform(get("/api/users/me")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("test_customer_01"))
+                .andExpect(jsonPath("$.data.role").value("PUBLIC_USER"))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+
+        mockMvc.perform(get("/admin/dashboard")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/users")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+
+        // Logout blacklists token
+        mockMvc.perform(post("/api/auth/logout")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        // Blacklisted token is rejected
+        mockMvc.perform(get("/api/users/me")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void userControllerAdminAndOwnershipFlowsWorkSmoothly() throws Exception {
+        String adminToken = loginAndGetToken(adminUsername, adminPassword);
+
+        // Admin can access /admin/dashboard and list users
+        mockMvc.perform(get("/admin/dashboard")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/users")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        // Admin creates a WAITER user
+        String createBody = objectMapper.writeValueAsString(Map.of(
+                "username", "waiter_john",
+                "displayName", "John Waiter",
+                "password", "Password123!",
+                "role", "WAITER"
+        ));
+        MvcResult createResult = mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.username").value("waiter_john"))
+                .andExpect(jsonPath("$.data.displayName").value("John Waiter"))
+                .andExpect(jsonPath("$.data.role").value("WAITER"))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andReturn();
+
+        Long waiterId = objectMapper.readTree(createResult.getResponse().getContentAsString())
+                .get("data").get("id").asLong();
+
+        // Admin creates a second user
+        String createSecondBody = objectMapper.writeValueAsString(Map.of(
+                "username", "cashier_amy",
+                "password", "Password123!",
+                "role", "CASHIER"
+        ));
+        MvcResult secondResult = mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createSecondBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.role").value("CASHIER"))
+                .andReturn();
+
+        Long cashierId = objectMapper.readTree(secondResult.getResponse().getContentAsString())
+                .get("data").get("id").asLong();
+
+        String waiterToken = loginAndGetToken("waiter_john", "Password123!");
+
+        // Waiter can read/update own profile, but CANNOT read/update cashier's profile
+        mockMvc.perform(get("/api/users/" + waiterId)
+                        .header("Authorization", "Bearer " + waiterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("WAITER"));
+
+        mockMvc.perform(get("/api/users/" + cashierId)
+                        .header("Authorization", "Bearer " + waiterToken))
+                .andExpect(status().isForbidden());
+
+        String updateProfileBody = objectMapper.writeValueAsString(Map.of(
+                "username", "waiter_john",
+                "displayName", "John Updated"
+        ));
+        mockMvc.perform(patch("/api/users/" + waiterId + "/profile")
+                        .header("Authorization", "Bearer " + waiterToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateProfileBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.displayName").value("John Updated"));
+
+        mockMvc.perform(patch("/api/users/" + cashierId + "/profile")
+                        .header("Authorization", "Bearer " + waiterToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateProfileBody))
+                .andExpect(status().isForbidden());
+
+        // Profile picture upload (mocked CloudService)
+        doReturn(Map.of(
+                "secure_url", "https://example.com/pic.png",
+                "public_id", "restaurant-system/users/pic"
+        )).when(cloudService).uploadFile(any(), anyString());
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "avatar.png", "image/png", "png-bytes".getBytes());
+        mockMvc.perform(multipart("/api/users/" + waiterId + "/profile-picture")
+                        .file(file)
+                        .with(req -> { req.setMethod("PUT"); return req; })
+                        .header("Authorization", "Bearer " + waiterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.profilePictureUrl").value("https://example.com/pic.png"));
+
+        // Admin updates role
+        mockMvc.perform(patch("/api/users/" + waiterId + "/role")
+                        .param("role", RoleUser.KITCHEN_STAFF.name())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("KITCHEN_STAFF"));
+
+        // Admin disables waiter; disabled user cannot use token or login
+        mockMvc.perform(patch("/api/users/" + waiterId + "/enabled")
+                        .param("enabled", "false")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("INACTIVE"));
+
+        mockMvc.perform(get("/api/users/me")
+                        .header("Authorization", "Bearer " + waiterToken))
+                .andExpect(status().isUnauthorized());
+
+        // Re-enable waiter, lock, then unlock
+        mockMvc.perform(patch("/api/users/" + waiterId + "/enabled")
+                        .param("enabled", "true")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+
+        UserEntity waiterEntity = userRepository.findById(waiterId).orElseThrow();
+        waiterEntity.setLockTime(LocalDateTime.now());
+        userRepository.save(waiterEntity);
+
+        mockMvc.perform(patch("/api/users/" + waiterId + "/unlock")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+
+        // Waiter can update own account via PUT /api/users/{id}
+        String updateUserBody = objectMapper.writeValueAsString(Map.of(
+                "username", "waiter_john",
+                "displayName", "John Put",
+                "password", "NewPass123!"
+        ));
+        mockMvc.perform(put("/api/users/" + waiterId)
+                        .header("Authorization", "Bearer " + waiterToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateUserBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.displayName").value("John Put"));
+
+        // Admin deletes waiter
+        mockMvc.perform(delete("/api/users/" + waiterId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        // Admin cannot change own role, disable self, or delete self
+        Long adminId = userRepository.findByUsername(adminUsername).orElseThrow().getId();
+        mockMvc.perform(patch("/api/users/" + adminId + "/role")
+                        .param("role", RoleUser.WAITER.name())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/api/users/" + adminId + "/enabled")
+                        .param("enabled", "false")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete("/api/users/" + adminId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+
+        // Non-existent user returns 404
+        mockMvc.perform(get("/api/users/9999999")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound());
+
+        // Invalid role query param returns 400 (not 500)
+        mockMvc.perform(patch("/api/users/" + cashierId + "/role")
+                        .param("role", "NOT_A_ROLE")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // OpenAPI docs endpoint is publicly accessible
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk());
+    }
+
+    private static final class MockMvcBuildersCompat {
+        private static MockMvc build(WebApplicationContext context) {
+            return org.springframework.test.web.servlet.setup.MockMvcBuilders
+                    .webAppContextSetup(context)
+                    .apply(SecurityMockMvcConfigurers.springSecurity())
+                    .build();
+        }
+    }
+}

@@ -1,24 +1,20 @@
 package com.restaurant.system.entity;
 
 import com.restaurant.system.enums.OrderStatus;
-import com.restaurant.system.enums.PaymentMethod;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "Order")
+@Table(name = "orders")
 @AllArgsConstructor
 @NoArgsConstructor
 @Data
-
 public class OrderEntity {
 
     @Id
@@ -26,25 +22,25 @@ public class OrderEntity {
     private Long id;
 
     private Long sessionId;
-    private Long submitedId;
 
+    @Column(name = "submitted_id")
+    private Long submittedId;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderStatus status;
 
-    @Column(length = 255,nullable = false)
+    @Column(length = 255, nullable = false)
     @NotNull
     private String remarks;
 
     @CreationTimestamp
-    @Temporal(TemporalType.TIMESTAMP)
+    @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime submittedAt;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
-    private UserEntity submittedBy;
-
+    private UserEntity user;
 }

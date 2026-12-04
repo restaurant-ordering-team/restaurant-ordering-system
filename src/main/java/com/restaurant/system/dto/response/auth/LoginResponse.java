@@ -1,4 +1,4 @@
-package com.restaurant.system.dto.response;
+package com.restaurant.system.dto.response.auth;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
