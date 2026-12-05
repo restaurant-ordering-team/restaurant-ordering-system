@@ -12,6 +12,7 @@ import com.restaurant.system.enums.SessionStatus;
 import com.restaurant.system.mapper.OrderMapper;
 import com.restaurant.system.repository.*;
 import com.restaurant.system.service.OrderService;
+import com.restaurant.system.service.AuditLogService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ public class OrderServiceImplement implements OrderService {
     private final DiningSessionRepository diningSessionRepository;
     private final MenuItemRepository menuItemRepository;
     private final OrderMapper orderMapper;
+    private final AuditLogService auditLogService;
 
     // ---------- Order ----------
 
@@ -74,7 +76,9 @@ public class OrderServiceImplement implements OrderService {
         }
 
         order.setItems(itemEntities);
-        return orderMapper.toResponse(orderRepository.save(order));
+        OrderEntity saved = orderRepository.save(order);
+        auditLogService.record("ORDER_PLACED", "ORDER", saved.getId(), "Order placed for session " + session.getId());
+        return orderMapper.toResponse(saved);
     }
 
     @Override
@@ -95,8 +99,12 @@ public class OrderServiceImplement implements OrderService {
     @Transactional
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus status) {
         OrderEntity order = findOrderOrThrow(orderId);
+        OrderStatus previousStatus = order.getStatus();
         order.setStatus(status);
-        return orderMapper.toResponse(orderRepository.save(order));
+        OrderEntity saved = orderRepository.save(order);
+        auditLogService.record("ORDER_STATUS_UPDATED", "ORDER", orderId,
+                "Status changed from " + previousStatus + " to " + status);
+        return orderMapper.toResponse(saved);
     }
 
     // ---------- Order items ----------
@@ -113,9 +121,13 @@ public class OrderServiceImplement implements OrderService {
             throw new IllegalStateException("Use the cancel endpoint to cancel an item");
         }
 
+        ItemStatus previousStatus = item.getStatus();
         item.setStatus(request.getStatus());
         item.setStatusBy(request.getStatusBy());
-        return orderMapper.toItemResponse(orderItemRepository.save(item));
+        OrderItemEntity saved = orderItemRepository.save(item);
+        auditLogService.record("ORDER_ITEM_STATUS_UPDATED", "ORDER_ITEM", itemId,
+                "Order " + orderId + " item status changed from " + previousStatus + " to " + request.getStatus());
+        return orderMapper.toItemResponse(saved);
     }
 
     @Override
@@ -134,7 +146,10 @@ public class OrderServiceImplement implements OrderService {
         item.setCancelReason(request.getCancelReason());
         item.setCanceledBy(request.getCancelBy());
         item.setCanceledAt(LocalDateTime.now());
-        return orderMapper.toItemResponse(orderItemRepository.save(item));
+        OrderItemEntity saved = orderItemRepository.save(item);
+        auditLogService.record("ORDER_ITEM_CANCELED", "ORDER_ITEM", itemId,
+                "Item canceled in order " + orderId);
+        return orderMapper.toItemResponse(saved);
     }
 
     // ---------- Helpers ---------- //
