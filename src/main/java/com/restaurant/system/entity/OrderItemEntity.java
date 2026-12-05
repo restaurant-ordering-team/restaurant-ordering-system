@@ -16,50 +16,49 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 public class OrderItemEntity {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String remark;
-
-    @Column(nullable = false)
-    private ItemStatus status;
-
-    @Column(nullable = false)
-    private Long statusBy;
-
-    @Column(nullable = false)
-    private String cancelReason;
-
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "order_id", nullable = false)
     private OrderEntity order;
 
-    /* @ToString.Exclude
+    @ToString.Exclude
     @EqualsAndHashCode.Exclude
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "product_id", nullable = false)
-    private ProductEntity product; */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "menu_item_id", nullable = false)
+    private MenuItemEntity menuItem;
 
     @Column(nullable = false)
     private Long quantity;
 
-
     @Column(name = "price_at_purchase", nullable = false, precision = 10, scale = 2)
     private BigDecimal priceAtPurchase;
 
-    public Long getOrderId(){
-        return order == null ? null: order.getId();
-    }
-    /*public Long getProductId(){
-        return product == null? null: null;
-    } */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
+    private ItemStatus status;
+
+    private String remark;
+
+    private Long statusBy;
+
+    private String cancelReason;
+
     private Long canceledBy;
 
     @CreationTimestamp
     private LocalDateTime canceledAt;
+
+    public Long getOrderId() {
+        return order == null ? null : order.getId();
+    }
+
+    public Long getMenuItemId() {
+        return menuItem == null ? null : menuItem.getId();
+    }
 }
