@@ -111,7 +111,7 @@ public class UserEntity {
     }
 
     @Builder.Default
-    @OneToMany(mappedBy = "user")
+    @OneToMany(mappedBy = "submitted_by")
     private List<OrderEntity> orders = new ArrayList<>();
 
     public LocalDateTime getCreateAt() {
