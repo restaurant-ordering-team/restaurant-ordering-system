@@ -1,11 +1,13 @@
 package com.restaurant.system.config;
 
 import com.restaurant.system.security.JwtAuthenticationFilter;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -23,10 +25,11 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.io.IOException;
 import java.util.List;
 
 @Configuration
-@EnableMethodSecurity(securedEnabled = true)
+@EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -67,6 +70,14 @@ public class SecurityConfig {
         return source;
     }
 
+    private void writeJsonError(HttpServletResponse response, HttpStatus status, String message)
+            throws IOException {
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.getWriter().write(
+                "{\"success\":false,\"status\":" + status.value() + ",\"message\":\"" + message + "\"}");
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -77,9 +88,9 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
                         .accessDeniedHandler((request, response, exception) ->
-                                response.setStatus(HttpStatus.FORBIDDEN.value())))
+                                writeJsonError(response, HttpStatus.FORBIDDEN, "Access denied")))
                 .authorizeHttpRequests(auth -> auth
-                        // Preflight, docs and errors
+                        // Preflight, OpenAPI/Swagger, and error endpoints
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui/**", "/swagger-ui.html",
@@ -88,7 +99,7 @@ public class SecurityConfig {
                                 "/webjars/**", "/error"
                         ).permitAll()
 
-                        // Auth endpoints
+                        // AuthController, ResetPasswordController, GoogleAuthController
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth",
@@ -100,12 +111,12 @@ public class SecurityConfig {
                                 "/api/auth/google/login"
                         ).permitAll()
 
-                        // Role-based test endpoints
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/user/**")
+                        // TestController
+                        .requestMatchers(HttpMethod.GET, "/admin/dashboard").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/user/profile")
                         .hasAnyRole("PUBLIC_USER", "WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN")
 
-                        // User management
+                        // UserController - current user & admin-only actions
                         .requestMatchers(HttpMethod.GET, "/api/users/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/users").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/users").hasRole("ADMIN")
@@ -113,12 +124,31 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/users/{id}/unlock",
                                 "/api/users/{id}/role",
-                                "/api/users/{id}/enabled").hasRole("ADMIN")
+                                "/api/users/{id}/enabled"
+                        ).hasRole("ADMIN")
+
+                        // UserController - admin or the user themselves (enforce ownership in controller/service)
                         .requestMatchers(HttpMethod.GET, "/api/users/{id}").authenticated()
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/users/{id}",
-                                "/api/users/{id}/profile-picture").authenticated()
+                                "/api/users/{id}/profile-picture"
+                        ).authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/users/{id}/profile").authenticated()
+
+                        // OrderController - create, view, update status, cancel items
+                        .requestMatchers(HttpMethod.POST, "/api/orders")
+                        .hasAnyRole("PUBLIC_USER", "WAITER", "CASHIER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/orders/{id}",
+                                "/api/orders/session/{sessionId}"
+                        ).hasAnyRole("PUBLIC_USER", "WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH,
+                                "/api/orders/{id}/status",
+                                "/api/orders/{orderId}/items/{itemId}/status"
+                        ).hasAnyRole("WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH,
+                                "/api/orders/{orderId}/items/{itemId}/cancel"
+                        ).hasAnyRole("PUBLIC_USER", "WAITER", "CASHIER", "ADMIN")
 
                         .anyRequest().authenticated())
                 .authenticationProvider(daoAuthenticationProvider())
