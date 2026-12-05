@@ -1,4 +1,4 @@
-package com.restaurant.system.Controller;
+package com.restaurant.system.controller;
 
 public class RestaurantTablesController {
 }

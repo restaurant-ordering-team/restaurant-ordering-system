@@ -1,4 +1,4 @@
-package com.restaurant.system.Controller.auth;
+package com.restaurant.system.controller.auth;
 
 import com.restaurant.system.dto.request.auth.LoginRequest;
 import com.restaurant.system.dto.request.auth.RegisterRequest;

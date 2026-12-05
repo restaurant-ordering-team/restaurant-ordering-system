@@ -1,36 +1,48 @@
 package com.restaurant.system.service.implement;
 
-import com.restaurant.system.dto.request.OrderRequest;
+import com.restaurant.system.dto.request.orders.OrderItemCancelRequest;
+import com.restaurant.system.dto.request.orders.OrderItemStatusUpdateRequest;
+import com.restaurant.system.dto.request.orders.OrderRequest;
+import com.restaurant.system.dto.response.OrderItemResponse;
 import com.restaurant.system.dto.response.OrderResponse;
-import com.restaurant.system.entity.OrderEntity;
-import com.restaurant.system.entity.OrderItemEntity;
-import com.restaurant.system.entity.UserEntity;
+import com.restaurant.system.entity.*;
 import com.restaurant.system.enums.ItemStatus;
 import com.restaurant.system.enums.OrderStatus;
+import com.restaurant.system.enums.SessionStatus;
 import com.restaurant.system.mapper.OrderMapper;
-import com.restaurant.system.repository.OrderRepository;
-import com.restaurant.system.repository.UserRepository;
+import com.restaurant.system.repository.*;
 import com.restaurant.system.service.OrderService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImplement implements OrderService {
+
     private final OrderRepository orderRepository;
+    private final OrderItemRepository orderItemRepository;
     private final UserRepository userRepository;
-    private final OrderMapper orderMapper;
     private final DiningSessionRepository diningSessionRepository;
     private final MenuItemRepository menuItemRepository;
+    private final OrderMapper orderMapper;
+
+    // ---------- Order ----------
 
     @Override
+    @Transactional
     public OrderResponse placeOrder(OrderRequest request) {
         DiningSessionEntity session = diningSessionRepository.findById(request.getSessionId())
                 .orElseThrow(() -> new EntityNotFoundException("Session not found: " + request.getSessionId()));
+
+        if (session.getStatus() != SessionStatus.OPEN) {
+            throw new IllegalStateException("Cannot place an order on a session that is not open");
+        }
 
         UserEntity submitter = userRepository.findById(request.getSubmittedBy())
                 .orElseThrow(() -> new EntityNotFoundException("User not found: " + request.getSubmittedBy()));
@@ -39,44 +51,102 @@ public class OrderServiceImplement implements OrderService {
         order.setSession(session);
         order.setSubmittedBy(submitter);
         order.setRemarks(request.getRemarks());
-        order.setSession(OrderStatus.PENDING);
+        order.setStatus(OrderStatus.PENDING);
         order.setSubmittedAt(LocalDateTime.now());
 
-        List<OrderItemEntity> itemEntities = request.getItems().stream()
-                .map(items ->{
-                    MenuItemEntity menuItem = menuItemRepository.findById(items.getMenuItemId())
-                            .orElseThrow(() -> new EntityNotFoundException("Menu item not found: " + itemReq.getMenuItemId()));
+        List<OrderItemEntity> itemEntities = new ArrayList<>();
+        for (var itemReq : request.getItems()) {
+            MenuItemEntity menuItem = menuItemRepository.findById(itemReq.getMenuItemId())
+                    .orElseThrow(() -> new EntityNotFoundException("Menu item not found: " + itemReq.getMenuItemId()));
 
-                    if (!menuItem.getIsAvailable()) {
-                        throw new IllegalStateException(menuItem.getName() + " is currently unavailable");
-                    }
+            if (!Boolean.TRUE.equals(menuItem.getIsAvailable())) {
+                throw new IllegalStateException(menuItem.getName() + " is currently unavailable");
+            }
 
-                    OrderItemEntity item = new OrderItemEntity();
-                    item.setOrder(order);
-                    item.setMenuItem(menuItem);
-                    item.setQuantity(items.getQuantity());
-                    item.setPriceAtPurchase(menuItem.getPrice());
-                    item.setStatus(ItemStatus.DRAFT);
-                    item.setRemark(items.getRemark());
-                    return item;
-                }).toList();
+            OrderItemEntity item = new OrderItemEntity();
+            item.setOrder(order);
+            item.setMenuItem(menuItem);
+            item.setQuantity(itemReq.getQuantity());
+            item.setPriceAtPurchase(menuItem.getPrice());
+            item.setStatus(ItemStatus.DRAFT);
+            item.setRemark(itemReq.getRemark());
+            itemEntities.add(item);
+        }
+
         order.setItems(itemEntities);
-        OrderEntity saved = orderRepository.save(order);
-        return  orderMapper.toResponse(order);
+        return orderMapper.toResponse(orderRepository.save(order));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public OrderResponse getOrder(Long orderId) {
-        return null;
+        return orderMapper.toResponse(findOrderOrThrow(orderId));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<OrderResponse> getOrdersBySession(Long sessionId) {
-        return List.of();
+        return orderRepository.findBySessionId(sessionId).stream()
+                .map(orderMapper::toResponse)
+                .toList();
     }
 
     @Override
+    @Transactional
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus status) {
-        return null;
+        OrderEntity order = findOrderOrThrow(orderId);
+        order.setStatus(status);
+        return orderMapper.toResponse(orderRepository.save(order));
+    }
+
+    // ---------- Order items ----------
+
+    @Override
+    @Transactional
+    public OrderItemResponse updateItemStatus(Long orderId, Long itemId, OrderItemStatusUpdateRequest request) {
+        OrderItemEntity item = findItemOrThrow(orderId, itemId);
+
+        if (item.getStatus() == ItemStatus.CANCELED) {
+            throw new IllegalStateException("Cannot change the status of a cancelled item");
+        }
+        if (request.getStatus() == ItemStatus.CANCELED) {
+            throw new IllegalStateException("Use the cancel endpoint to cancel an item");
+        }
+
+        item.setStatus(request.getStatus());
+        item.setStatusBy(request.getStatusBy());
+        return orderMapper.toItemResponse(orderItemRepository.save(item));
+    }
+
+    @Override
+    @Transactional
+    public OrderItemResponse cancelItem(Long orderId, Long itemId, OrderItemCancelRequest request) {
+        OrderItemEntity item = findItemOrThrow(orderId, itemId);
+
+        if (item.getStatus() == ItemStatus.CANCELED) {
+            throw new IllegalStateException("Item is already cancelled");
+        }
+        if (item.getStatus() == ItemStatus.SERVED) {
+            throw new IllegalStateException("Cannot cancel an item that has already been served");
+        }
+
+        item.setStatus(ItemStatus.CANCELED);
+        item.setCancelReason(request.getCancelReason());
+        item.setCanceledBy(request.getCancelBy());
+        item.setCanceledAt(LocalDateTime.now());
+        return orderMapper.toItemResponse(orderItemRepository.save(item));
+    }
+
+    // ---------- Helpers ---------- //
+
+    private OrderEntity findOrderOrThrow(Long orderId) {
+        return orderRepository.findById(orderId)
+                .orElseThrow(() -> new EntityNotFoundException("Order not found: " + orderId));
+    }
+
+    private OrderItemEntity findItemOrThrow(Long orderId, Long itemId) {
+        return orderItemRepository.findByIdAndOrderId(itemId, orderId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Item " + itemId + " not found in order " + orderId));
     }
 }

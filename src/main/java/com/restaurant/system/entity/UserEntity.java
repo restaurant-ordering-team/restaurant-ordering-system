@@ -19,7 +19,6 @@ import java.util.stream.Collectors;
 @AllArgsConstructor
 @NoArgsConstructor
 @Data
-@Builder
 @Setter
 @Getter
 public class UserEntity {
@@ -45,7 +44,6 @@ public class UserEntity {
     @Column(nullable = false)
     private String password;
 
-    @Builder.Default
     @Column(nullable = false)
     private boolean enabled = true;
 
@@ -63,7 +61,6 @@ public class UserEntity {
     @Column(name = "lock_time")
     private LocalDateTime lockTime;
 
-    @Builder.Default
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "user_roles",
@@ -110,9 +107,8 @@ public class UserEntity {
         this.roles.add(new RolesEntity(normalizedRole));
     }
 
-    @Builder.Default
-    @OneToMany(mappedBy = "submitted_by")
-    private List<OrderEntity> orders = new ArrayList<>();
+    @OneToMany(mappedBy = "submittedBy")
+    private List<OrderEntity> orders;
 
     public LocalDateTime getCreateAt() {
         return this.createdAt;
