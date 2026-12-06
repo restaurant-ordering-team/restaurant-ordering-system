@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 @OpenAPIDefinition(
         info =@Info(
                 title = "Restaurant Ordering System",
-                version = "v1.00.1",
+                version = "v1.00.2",
                 description = "REST API documentation with JWT Login and Register Security"
         )
 )

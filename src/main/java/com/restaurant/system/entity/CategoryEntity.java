@@ -26,6 +26,11 @@ public class CategoryEntity {
     @Column(nullable = false, length = 60)
     private String name;
 
+    @Column(name = "icon_url")
+    private String iconUrl;
+
+    private String publicId;
+
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 

@@ -15,6 +15,7 @@ public class MenuItemRequest {
     private Long categoryId;
     @NotBlank @Size(max = 100)
     private String name;
+
     @Size(max = 255)
     private String description;
     @NotNull @DecimalMin("0.00") @Digits(integer = 8, fraction = 2)
