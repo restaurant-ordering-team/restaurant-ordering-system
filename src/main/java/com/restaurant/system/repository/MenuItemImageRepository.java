@@ -9,9 +9,12 @@ import java.util.Optional;
 
 @Repository
 public interface MenuItemImageRepository extends JpaRepository<MenuItemImageEntity, Long> {
-    Optional<MenuItemImageEntity> findByAnyMenuId(Long menuId);
-    Optional<MenuItemImageEntity> findFirstByProductIdAndIsPrimaryTrue(Long productId);
+    List<MenuItemImageEntity> findByMenuIdOrderByDisplayOrderAscIdAsc(Long menuId);
 
-    Optional<MenuItemImageEntity> findFirstByProductIdOrderBySortOrderAscIdAsc(Long productId);
+    Optional<MenuItemImageEntity> findFirstByMenuIdOrderByDisplayOrderAscIdAsc(Long menuId);
+
+    Optional<MenuItemImageEntity> findFirstByMenuIdAndPrimaryImageTrue(Long menuId);
+
+    void deleteByMenuId(Long menuId);
 
 }

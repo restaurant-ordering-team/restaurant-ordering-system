@@ -4,6 +4,8 @@ import com.restaurant.system.dto.request.CategoryRequest;
 import com.restaurant.system.dto.response.ApiResponse;
 import com.restaurant.system.dto.response.CategoryResponse;
 import com.restaurant.system.service.CatalogService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -16,39 +18,58 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/categories")
 @RequiredArgsConstructor
+@Tag(name = "Category", description = "Menu category management")
 public class CategoryController {
+
     private final CatalogService catalogService;
 
+    // ---------- public ----------
+
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','WAITER','CASHIER','KITCHEN_STAFF','PUBLIC_USER')")
+    @Operation(summary = "List active categories (public)")
     public ResponseEntity<ApiResponse<List<CategoryResponse>>> list() {
-        return ResponseEntity.ok(ApiResponse.success("Categories retrieved", catalogService.categories(false)));
+        return ResponseEntity.ok(ApiResponse.success(
+                "Categories retrieved successfully",
+                catalogService.categories(false)));
     }
+
+    // ---------- admin ----------
 
     @GetMapping("/manage")
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "List all categories including inactive (admin only)")
     public ResponseEntity<ApiResponse<List<CategoryResponse>>> listAll() {
-        return ResponseEntity.ok(ApiResponse.success("Categories retrieved", catalogService.categories(true)));
+        return ResponseEntity.ok(ApiResponse.success(
+                "All categories retrieved successfully",
+                catalogService.categories(true)));
     }
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<CategoryResponse>> create(@Valid @RequestBody CategoryRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Category created", catalogService.createCategory(request)));
+    @Operation(summary = "Create a category (admin only)")
+    public ResponseEntity<ApiResponse<CategoryResponse>> create(
+            @Valid @RequestBody CategoryRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                "Category created successfully",
+                catalogService.createCategory(request)));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<CategoryResponse>> update(@PathVariable Long id,
+    @Operation(summary = "Update a category (admin only)")
+    public ResponseEntity<ApiResponse<CategoryResponse>> update(
+            @PathVariable Long id,
             @Valid @RequestBody CategoryRequest request) {
-        return ResponseEntity.ok(ApiResponse.success("Category updated", catalogService.updateCategory(id, request)));
+        return ResponseEntity.ok(ApiResponse.success(
+                "Category updated successfully",
+                catalogService.updateCategory(id, request)));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Delete a category (admin only)")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         catalogService.deleteCategory(id);
-        return ResponseEntity.ok(ApiResponse.success("Category deleted", null));
+        return ResponseEntity.ok(ApiResponse.success("Category deleted successfully", null));
     }
 }

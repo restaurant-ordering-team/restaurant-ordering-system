@@ -24,6 +24,7 @@ public class CloudConfig {
         cloud.put("cloud_name", cloudName);
         cloud.put("api_key", apiKey);
         cloud.put("api_secret", apiSecret);
+        cloud.put("secure", true);
 
         return new Cloudinary(cloud);
     }

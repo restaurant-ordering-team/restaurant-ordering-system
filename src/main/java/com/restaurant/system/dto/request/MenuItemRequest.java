@@ -18,7 +18,11 @@ public class MenuItemRequest {
 
     @Size(max = 255)
     private String description;
+
     @NotNull @DecimalMin("0.00") @Digits(integer = 8, fraction = 2)
     private BigDecimal price;
+
+    @NotNull
     private Boolean isAvailable = true;
+
 }

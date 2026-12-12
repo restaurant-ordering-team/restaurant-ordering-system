@@ -1,40 +1,36 @@
 package com.restaurant.system.entity;
 
 import jakarta.persistence.*;
-import lombok.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "menu_image_tbl", indexes = {
         @Index(name = "idx_image_menu_id", columnList = "menu_id")
 })
-@AllArgsConstructor
+@Getter
+@Setter
 @NoArgsConstructor
-@Data
 public class MenuItemImageEntity {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, name = "product_id")
-    private String productId;
-
-    @Column(name = "image_url", nullable = false)
+    @Column(name = "image_url", nullable = false, length = 2048)
     private String imageUrl;
 
-    @Column(name = "menu_id")
-    private String menuId;
+    @Column(name = "public_id", nullable = false)
+    private String publicId;
 
-    @Column(nullable = false)
-    private Boolean primary = false;
+    @Column(name = "is_primary", nullable = false)
+    private boolean primaryImage = false;
 
-    @Column(nullable = false)
-    private Long setOrder;
+    @Column(name = "display_order", nullable = false)
+    private int displayOrder;
 
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "menu_id", insertable = false, updatable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "menu_id", nullable = false)
     private MenuItemEntity menu;
-
-
 }
