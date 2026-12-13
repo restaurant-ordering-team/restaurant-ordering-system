@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:18
+    container_name: restuarant-ordering-system
+    environment:
+      POSTGRES_DB: restsurant_order
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: gris@12pg
+    ports:
+      - "5433:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d restsurant_order"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: restaurant-ordering-app
+    ports:
+      - "8082:8082"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/restsurant_order
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+volumes:
+  db_data:
