@@ -23,12 +23,13 @@ public class CategoryEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 60)
+    @Column(nullable = false, length = 60, unique = true)
     private String name;
 
-    @Column(name = "icon_url")
+    @Column(name = "icon_url", length = 2048)
     private String iconUrl;
 
+    @Column(name = "public_id")
     private String publicId;
 
     @Column(name = "sort_order", nullable = false)

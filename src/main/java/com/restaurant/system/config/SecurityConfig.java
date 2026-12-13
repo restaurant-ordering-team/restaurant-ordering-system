@@ -19,19 +19,22 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 
 @Configuration
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+
+    private static final String[] ALL_ROLES =
+            {"PUBLIC_USER", "WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN"};
 
     private final UserDetailsService userDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -75,7 +78,9 @@ public class SecurityConfig {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.getWriter().write(
-                "{\"success\":false,\"status\":" + status.value() + ",\"message\":\"" + message + "\"}");
+                "{\"success\":false,\"status\":" + status.value()
+                        + ",\"message\":\"" + message + "\""
+                        + ",\"timestamp\":\"" + Instant.now() + "\"}");
     }
 
     @Bean
@@ -86,11 +91,14 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
-                        .accessDeniedHandler((request, response, exception) ->
+                        .authenticationEntryPoint((request, response, e) ->
+                                writeJsonError(response, HttpStatus.UNAUTHORIZED,
+                                        "Authentication required"))
+                        .accessDeniedHandler((request, response, e) ->
                                 writeJsonError(response, HttpStatus.FORBIDDEN, "Access denied")))
                 .authorizeHttpRequests(auth -> auth
-                        // Preflight, OpenAPI/Swagger, and error endpoints
+
+                        // ---- Preflight, Swagger, errors ----
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui/**", "/swagger-ui.html",
@@ -99,7 +107,7 @@ public class SecurityConfig {
                                 "/webjars/**", "/error"
                         ).permitAll()
 
-                        // AuthController, ResetPasswordController, GoogleAuthController
+                        // ---- Auth, reset password, Google ----
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth",
@@ -111,12 +119,11 @@ public class SecurityConfig {
                                 "/api/auth/google/login"
                         ).permitAll()
 
-                        // TestController
+                        // ---- Test endpoints ----
                         .requestMatchers(HttpMethod.GET, "/admin/dashboard").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/user/profile")
-                        .hasAnyRole("PUBLIC_USER", "WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/user/profile").hasAnyRole(ALL_ROLES)
 
-                        // UserController - current user & admin-only actions
+                        // ---- Users ----
                         .requestMatchers(HttpMethod.GET, "/api/users/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/users").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/users").hasRole("ADMIN")
@@ -126,8 +133,6 @@ public class SecurityConfig {
                                 "/api/users/{id}/role",
                                 "/api/users/{id}/enabled"
                         ).hasRole("ADMIN")
-
-                        // UserController - admin or the user themselves (enforce ownership in controller/service)
                         .requestMatchers(HttpMethod.GET, "/api/users/{id}").authenticated()
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/users/{id}",
@@ -135,13 +140,42 @@ public class SecurityConfig {
                         ).authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/users/{id}/profile").authenticated()
 
-                        // OrderController - create, view, update status, cancel items
+                        // ---- Categories (/manage must come before the public GETs) ----
+                        .requestMatchers(HttpMethod.GET, "/api/categories/manage").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/categories",
+                                "/api/categories/{id}"
+                        ).permitAll()
+                        .requestMatchers("/api/categories/**").hasRole("ADMIN")
+
+                        // ---- Menu items ----
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/menu-items",
+                                "/api/menu-items/{id}"
+                        ).permitAll()
+                        .requestMatchers("/api/menu-items/**").hasRole("ADMIN")
+
+                        // ---- Tables ----
+                        .requestMatchers(HttpMethod.GET, "/api/tables").hasAnyRole(ALL_ROLES)
+
+                        // ---- Dining sessions ----
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/dining-sessions",
+                                "/api/dining-sessions/{id}"
+                        ).hasAnyRole("WAITER", "CASHIER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/dining-sessions",
+                                "/api/dining-sessions/{id}/close",
+                                "/api/dining-sessions/{id}/bill"
+                        ).hasAnyRole("WAITER", "CASHIER", "ADMIN")
+
+                        // ---- Orders ----
                         .requestMatchers(HttpMethod.POST, "/api/orders")
                         .hasAnyRole("PUBLIC_USER", "WAITER", "CASHIER", "ADMIN")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/orders/{id}",
                                 "/api/orders/session/{sessionId}"
-                        ).hasAnyRole("PUBLIC_USER", "WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN")
+                        ).hasAnyRole(ALL_ROLES)
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/orders/{id}/status",
                                 "/api/orders/{orderId}/items/{itemId}/status"
@@ -149,6 +183,23 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/orders/{orderId}/items/{itemId}/cancel"
                         ).hasAnyRole("PUBLIC_USER", "WAITER", "CASHIER", "ADMIN")
+
+                        // ---- Payments ----
+                        .requestMatchers(HttpMethod.POST, "/api/payments")
+                        .hasAnyRole("CASHIER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/payments/session/{sessionId}")
+                        .hasAnyRole("WAITER", "CASHIER", "ADMIN")
+
+                        // ---- App settings ----
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/settings",
+                                "/api/settings/{key}"
+                        ).hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.PUT, "/api/settings").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/settings/{key}").hasRole("ADMIN")
+
+                        // ---- Audit logs ----
+                        .requestMatchers(HttpMethod.GET, "/api/audit-logs").hasRole("ADMIN")
 
                         .anyRequest().authenticated())
                 .authenticationProvider(daoAuthenticationProvider())

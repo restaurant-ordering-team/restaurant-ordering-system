@@ -7,9 +7,12 @@ import lombok.Data;
 
 @Data
 public class CategoryRequest {
-    @NotBlank @Size(max = 60)
+    @NotBlank(message = "Category name is required")
+    @Size(max = 60, message = "Category name must be at most 60 characters")
     private String name;
-    @Min(0)
-    private Integer sortOrder = 0;
-    private Boolean isActive = true;
+
+    @Min(value = 0, message = "Sort order cannot be negative")
+    private Integer sortOrder;
+
+    private Boolean isActive;
 }

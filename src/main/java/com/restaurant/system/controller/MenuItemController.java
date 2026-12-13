@@ -1,4 +1,4 @@
-package com.restaurant.system.Controller;
+package com.restaurant.system.controller;
 
 import com.restaurant.system.dto.request.MenuItemRequest;
 import com.restaurant.system.dto.response.ApiResponse;

@@ -14,6 +14,8 @@ public class UserRequest {
     @Size(min = 2, max = 50, message = "Username must be between 2 and 50 characters")
     private String username;
 
+    @NotBlank(message= "")
+
     @Size(max = 100, message = "Display name must not exceed 100 characters")
     private String displayName;
 
