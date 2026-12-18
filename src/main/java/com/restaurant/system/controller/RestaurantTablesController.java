@@ -19,7 +19,7 @@ public class RestaurantTablesController {
     private final RestaurantTablesRepository repository;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','WAITER','CASHIER','KITCHEN_STAFF')")
+    @PreAuthorize("hasAnyRole('ADMIN','WAITER','CASHIER','KITCHEN_STAFF','PUBLIC_USER')")
     public ResponseEntity<ApiResponse<List<RestaurantTablesEntity>>> list() {
         return ResponseEntity.ok(ApiResponse.success("Tables retrieved", repository.findAll()));
     }

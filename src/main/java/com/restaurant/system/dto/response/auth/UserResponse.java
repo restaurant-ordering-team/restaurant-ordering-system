@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 public class UserResponse {
     private Long id;
     private String username;
+    private String email;
     private String displayName;
     private String profilePictureUrl;
     private RoleUser role;

@@ -158,6 +158,10 @@ public class SecurityConfig {
                         // ---- Tables ----
                         .requestMatchers(HttpMethod.GET, "/api/tables").hasAnyRole(ALL_ROLES)
 
+                        // ---- Addresses ----
+                        .requestMatchers(HttpMethod.GET, "/api/address", "/api/address/{id}").hasAnyRole(ALL_ROLES)
+                        .requestMatchers("/api/address/**").hasRole("ADMIN")
+
                         // ---- Dining sessions ----
                         .requestMatchers(HttpMethod.GET,
                                 "/api/dining-sessions",

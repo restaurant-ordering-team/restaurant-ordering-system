@@ -25,6 +25,9 @@ public class UserMapper {
 
         UserEntity user = new UserEntity();
         user.setUsername(username);
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            user.setEmail(request.getEmail().trim().toLowerCase());
+        }
         user.setDisplayName(displayName);
         user.setPassword(request.getPassword());   // raw here; encode it in the service
         return user;
@@ -35,6 +38,7 @@ public class UserMapper {
         return UserResponse.builder()
                 .id(user.getId())
                 .username(user.getUsername())
+                .email(user.getEmail())
                 .displayName(user.getDisplayName())
                 .profilePictureUrl(user.getProfilePictureUrl())
                 .role(resolvePrimaryRole(user))

@@ -39,7 +39,10 @@ public class AuthController {
     public ResponseEntity<ApiResponse<LoginResponse>> login(
             @Valid @RequestBody LoginRequest loginRequest, HttpServletRequest request
     ) {
-        request.setAttribute("auditActorUsername", loginRequest.getUsername());
+        String actor = (loginRequest.getUsername() != null && !loginRequest.getUsername().isBlank())
+                ? loginRequest.getUsername().trim()
+                : loginRequest.getEmail();
+        request.setAttribute("auditActorUsername", actor);
         LoginResponse login = userService.login(loginRequest);
 
         return ResponseEntity.ok(ApiResponse.success("Login successfully", login));

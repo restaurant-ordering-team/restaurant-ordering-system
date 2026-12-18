@@ -16,17 +16,18 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/payments")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN','CASHIER')")
 public class PaymentController {
     private final PaymentService paymentService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','CASHIER')")
     public ResponseEntity<ApiResponse<PaymentEntity>> receive(@Valid @RequestBody PaymentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Payment recorded", paymentService.receive(request)));
     }
 
     @GetMapping("/session/{sessionId}")
+    @PreAuthorize("hasAnyRole('ADMIN','CASHIER','WAITER')")
     public ResponseEntity<ApiResponse<List<PaymentEntity>>> getBySession(@PathVariable Long sessionId) {
         return ResponseEntity.ok(ApiResponse.success("Payments retrieved", paymentService.getBySession(sessionId)));
     }

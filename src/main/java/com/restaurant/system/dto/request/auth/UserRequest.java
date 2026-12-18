@@ -1,5 +1,6 @@
 package com.restaurant.system.dto.request.auth;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -14,7 +15,8 @@ public class UserRequest {
     @Size(min = 2, max = 50, message = "Username must be between 2 and 50 characters")
     private String username;
 
-    @NotBlank(message= "")
+    @Email(message = "Email must be valid")
+    private String email;
 
     @Size(max = 100, message = "Display name must not exceed 100 characters")
     private String displayName;

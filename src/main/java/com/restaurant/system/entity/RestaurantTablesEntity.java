@@ -1,11 +1,9 @@
 package com.restaurant.system.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.restaurant.system.enums.TablesStatus;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -27,6 +25,13 @@ public class RestaurantTablesEntity {
     private Long seats;
 
     private TablesStatus status;
+
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "tables"})
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "address_id", nullable = false)
+    private AddressEntity address;
 
     @CreationTimestamp
     @Column(name = "created_at")

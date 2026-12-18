@@ -62,9 +62,13 @@ public class UserServiceImplement implements UserService {
         String username = normalizeUsername(userRequest.getUsername());
         checkUsernameAvailable(username);
 
+        String email = normalizeEmail(userRequest.getEmail());
+        checkEmailAvailable(email);
+
         RoleUser role = resolveRole(userRequest.getRole());
         UserEntity user = UserMapper.toEntity(userRequest);
         user.setUsername(username);
+        user.setEmail(email);
         if (user.getDisplayName() == null || user.getDisplayName().isBlank()) {
             user.setDisplayName(username);
         }
@@ -76,10 +80,11 @@ public class UserServiceImplement implements UserService {
 
     @Override
     public LoginResponse login(LoginRequest login) {
+        String identifier = resolveLoginUsername(login);
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
-                            login.getUsername().trim(),
+                            identifier,
                             login.getPassword()
                     ));
         } catch (DisabledException | LockedException error) {
@@ -87,7 +92,7 @@ public class UserServiceImplement implements UserService {
         } catch (AuthenticationException error) {
             throw new BadCredentialsException("Invalid username or password", error);
         }
-        UserDetails userDetails = customUserDetailService.loadUserByUsername(login.getUsername().trim());
+        UserDetails userDetails = customUserDetailService.loadUserByUsername(identifier);
         String token = jwtService.generateToken(userDetails);
         Set<String> roles = userDetails.getAuthorities()
                 .stream()
@@ -106,8 +111,12 @@ public class UserServiceImplement implements UserService {
         String username = normalizeUsername(register.getUsername());
         checkUsernameAvailable(username);
 
+        String email = normalizeEmail(register.getEmail());
+        checkEmailAvailable(email);
+
         UserEntity user = new UserEntity();
         user.setUsername(username);
+        user.setEmail(email);
         user.setDisplayName(username);
         user.setPassword(passwordEncoder.encode(register.getPassword()));
         user.getRoles().add(findOrCreateRole(RoleUser.PUBLIC_USER));
@@ -129,6 +138,7 @@ public class UserServiceImplement implements UserService {
     public UserResponse updateUser(Long id, UserRequest userRequest) {
         UserEntity user = findUser(id);
         changeUsername(user, userRequest.getUsername());
+        changeEmailIfPresent(user, userRequest.getEmail());
         updateDisplayNameIfPresent(user, userRequest.getDisplayName());
 
         String password = userRequest.getPassword();
@@ -183,6 +193,7 @@ public class UserServiceImplement implements UserService {
     public UserResponse updateProfile(Long id, UserRequest userRequest) {
         UserEntity user = findUser(id);
         changeUsername(user, userRequest.getUsername());
+        changeEmailIfPresent(user, userRequest.getEmail());
         updateDisplayNameIfPresent(user, userRequest.getDisplayName());
 
         return UserMapper.toResponse(userRepository.save(user));
@@ -284,10 +295,33 @@ public class UserServiceImplement implements UserService {
         return username.trim();
     }
 
+    private String normalizeEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new BadRequestException("Email cannot be empty");
+        }
+        return email.trim().toLowerCase();
+    }
+
     private void checkUsernameAvailable(String username) {
         if (userRepository.existsByUsername(username)) {
             throw new BadRequestException("Username already exists: " + username);
         }
+    }
+
+    private void checkEmailAvailable(String email) {
+        if (userRepository.existsByemail(email)) {
+            throw new BadRequestException("Email already exists: " + email);
+        }
+    }
+
+    private String resolveLoginUsername(LoginRequest login) {
+        if (login.getUsername() != null && !login.getUsername().isBlank()) {
+            return login.getUsername().trim();
+        }
+        String email = normalizeEmail(login.getEmail());
+        return userRepository.findByEmail(email)
+                .map(UserEntity::getUsername)
+                .orElse(email);
     }
 
     private void changeUsername(UserEntity user, String newUsername) {
@@ -296,6 +330,17 @@ public class UserServiceImplement implements UserService {
             checkUsernameAvailable(normalized);
         }
         user.setUsername(normalized);
+    }
+
+    private void changeEmailIfPresent(UserEntity user, String newEmail) {
+        if (newEmail == null || newEmail.isBlank()) {
+            return;
+        }
+        String normalized = newEmail.trim().toLowerCase();
+        if (user.getEmail() == null || !user.getEmail().equalsIgnoreCase(normalized)) {
+            checkEmailAvailable(normalized);
+        }
+        user.setEmail(normalized);
     }
 
     private void updateDisplayNameIfPresent(UserEntity user, String displayName) {

@@ -1,8 +1,13 @@
 package com.restaurant.system;
 
 import com.restaurant.system.config.CloudService;
+import com.restaurant.system.entity.AddressEntity;
+import com.restaurant.system.entity.RestaurantTablesEntity;
 import com.restaurant.system.entity.UserEntity;
+import com.restaurant.system.enums.TablesStatus;
 import com.restaurant.system.enums.roles.RoleUser;
+import com.restaurant.system.repository.AddressRepository;
+import com.restaurant.system.repository.RestaurantTablesRepository;
 import com.restaurant.system.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +47,12 @@ class ControllerApiIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private AddressRepository addressRepository;
+
+    @Autowired
+    private RestaurantTablesRepository restaurantTablesRepository;
+
     @MockitoBean
     private CloudService cloudService;
 
@@ -80,6 +91,7 @@ class ControllerApiIntegrationTest {
         // Register new user
         String registerBody = objectMapper.writeValueAsString(Map.of(
                 "username", "test_customer_01",
+                "email", "test_customer_01@example.com",
                 "password", "Password123!"
         ));
         mockMvc.perform(post("/api/auth/register")
@@ -98,6 +110,17 @@ class ControllerApiIntegrationTest {
                         .content(badLoginBody))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false));
+
+        // Login with email also works
+        String emailLoginBody = objectMapper.writeValueAsString(Map.of(
+                "email", "test_customer_01@example.com",
+                "password", "Password123!"
+        ));
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(emailLoginBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.token").isNotEmpty());
 
         // Login with valid credentials
         String userToken = loginAndGetToken("test_customer_01", "Password123!");
@@ -152,6 +175,7 @@ class ControllerApiIntegrationTest {
         // Admin creates a WAITER user
         String createBody = objectMapper.writeValueAsString(Map.of(
                 "username", "waiter_john",
+                "email", "waiter_john@example.com",
                 "displayName", "John Waiter",
                 "password", "Password123!",
                 "role", "WAITER"
@@ -162,6 +186,7 @@ class ControllerApiIntegrationTest {
                         .content(createBody))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.username").value("waiter_john"))
+                .andExpect(jsonPath("$.data.email").value("waiter_john@example.com"))
                 .andExpect(jsonPath("$.data.displayName").value("John Waiter"))
                 .andExpect(jsonPath("$.data.role").value("WAITER"))
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"))
@@ -173,6 +198,7 @@ class ControllerApiIntegrationTest {
         // Admin creates a second user
         String createSecondBody = objectMapper.writeValueAsString(Map.of(
                 "username", "cashier_amy",
+                "email", "cashier_amy@example.com",
                 "password", "Password123!",
                 "role", "CASHIER"
         ));
@@ -312,6 +338,143 @@ class ControllerApiIntegrationTest {
         // OpenAPI docs endpoint is publicly accessible
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void addressControllerCrudValidationSecurityAndTablesWorkSmoothly() throws Exception {
+        String adminToken = loginAndGetToken(adminUsername, adminPassword);
+
+        // Register a non-admin user to verify role restrictions on /api/address
+        String registerBody = objectMapper.writeValueAsString(Map.of(
+                "username", "addr_tester",
+                "email", "addr_tester@example.com",
+                "password", "Password123!"
+        ));
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody))
+                .andExpect(status().isCreated());
+        String userToken = loginAndGetToken("addr_tester", "Password123!");
+
+        // Blank address name fails validation with 400
+        String blankNameBody = objectMapper.writeValueAsString(Map.of(
+                "name", "   ",
+                "description", "Invalid"
+        ));
+        mockMvc.perform(post("/api/address")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(blankNameBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // Non-admin cannot create address
+        String createBody = objectMapper.writeValueAsString(Map.of(
+                "name", "Garden Patio",
+                "description", "Outdoor seating area"
+        ));
+        mockMvc.perform(post("/api/address")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isForbidden());
+
+        // Admin creates address
+        MvcResult created = mockMvc.perform(post("/api/address")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.name").value("Garden Patio"))
+                .andExpect(jsonPath("$.data.description").value("Outdoor seating area"))
+                .andExpect(jsonPath("$.data.totalTables").value(0))
+                .andReturn();
+
+        Long addressId = objectMapper.readTree(created.getResponse().getContentAsString())
+                .get("data").get("id").asLong();
+
+        // Duplicate address name returns 400
+        String duplicateBody = objectMapper.writeValueAsString(Map.of(
+                "name", "garden patio",
+                "description", "Duplicate"
+        ));
+        mockMvc.perform(post("/api/address")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(duplicateBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // Authenticated user can list and get address by ID
+        mockMvc.perform(get("/api/address")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data").isArray());
+
+        mockMvc.perform(get("/api/address/" + addressId)
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(addressId))
+                .andExpect(jsonPath("$.data.name").value("Garden Patio"));
+
+        // Non-existent address returns 404 (not 500)
+        mockMvc.perform(get("/api/address/9999999")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // Admin updates address; non-admin is forbidden
+        String updateBody = objectMapper.writeValueAsString(Map.of(
+                "name", "Rooftop Terrace",
+                "description", "Upper floor patio"
+        ));
+        mockMvc.perform(put("/api/address/" + addressId)
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/address/" + addressId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Rooftop Terrace"))
+                .andExpect(jsonPath("$.data.description").value("Upper floor patio"));
+
+        // Assign a table to this address: GET /api/tables serializes cleanly and delete is blocked cleanly
+        AddressEntity addressEntity = addressRepository.findById(addressId).orElseThrow();
+        RestaurantTablesEntity table = RestaurantTablesEntity.builder()
+                .tableNumber(901L)
+                .seats(4L)
+                .status(TablesStatus.AVALIABLE)
+                .address(addressEntity)
+                .build();
+        table = restaurantTablesRepository.save(table);
+
+        mockMvc.perform(get("/api/tables")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        mockMvc.perform(delete("/api/address/" + addressId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // Remove the table, then non-admin is forbidden to delete, and admin can delete
+        restaurantTablesRepository.delete(table);
+
+        mockMvc.perform(delete("/api/address/" + addressId)
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/address/" + addressId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
     }
 
     private static final class MockMvcBuildersCompat {
