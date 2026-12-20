@@ -53,7 +53,7 @@ public class MenuItemEntity {
     private LocalDateTime updatedAt;
 
     @OneToMany(mappedBy = "menu", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("setOrder ASC")
+    @OrderBy("displayOrder ASC")
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     @Builder.Default
