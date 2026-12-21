@@ -18,17 +18,19 @@ public class GoogleTokenVerifier {
 
     private final GoogleIdTokenVerifier verifier;
 
-    public GoogleTokenVerifier(@Value("${app.google.client-id}") String clientId) {
-        if (clientId == null || clientId.isBlank()) {
-            throw new IllegalStateException("app.google.client-id must be set");
-        }
-        this.verifier = new GoogleIdTokenVerifier.Builder(
-                new NetHttpTransport(), GsonFactory.getDefaultInstance())
-                .setAudience(Collections.singletonList(clientId))
-                .build();
+    public GoogleTokenVerifier(@Value("${app.google.client-id:}") String clientId) {
+        this.verifier = clientId == null || clientId.isBlank()
+                ? null
+                : new GoogleIdTokenVerifier.Builder(
+                        new NetHttpTransport(), GsonFactory.getDefaultInstance())
+                        .setAudience(Collections.singletonList(clientId))
+                        .build();
     }
 
     public GoogleUserInfo verify(String idTokenString) {
+        if (verifier == null) {
+            throw new BadRequestException("Google sign in is not configured");
+        }
         if (idTokenString == null || idTokenString.isBlank()) {
             throw new BadRequestException("Google token is required");
         }

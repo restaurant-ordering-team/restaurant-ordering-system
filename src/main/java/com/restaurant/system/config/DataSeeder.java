@@ -34,6 +34,10 @@ public class DataSeeder {
                 roleRepository.findByName(role)
                         .orElseGet(()-> roleRepository.save(new RolesEntity(role)));
             }
+            if (adminPassword == null || adminPassword.isBlank()) {
+                log.warn("ADMIN_PASSWORD is not set; admin account seeding is skipped");
+                return;
+            }
             RolesEntity adminRole = roleRepository.findByName(RoleUser.ADMIN).orElseThrow();
             UserEntity admin = userRepository.findByUsername(adminUsername).orElseGet(UserEntity::new);
             boolean isNew = admin.getId() == null;
