@@ -10,12 +10,12 @@ import java.util.Map;
 
 @Configuration("CloudinaryConfiguration")
 public class CloudConfig {
-    @Value("${cloudinary.cloud-name}")
+    @Value("${cloudinary.cloud-name:}")
     private String cloudName;
 
-    @Value("${cloudinary.api-key}")
+    @Value("${cloudinary.api-key:}")
     private String apiKey;
-    @Value("${cloudinary.api-secret}")
+    @Value("${cloudinary.api-secret:}")
     private String apiSecret;
 
     @Bean("cloudinaryClient")
