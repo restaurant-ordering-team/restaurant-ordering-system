@@ -36,9 +36,14 @@ public class DataSourceConfig implements EnvironmentAware {
         String urlPassword = null;
         if (configuredUrl.startsWith("postgres://") || configuredUrl.startsWith("postgresql://")) {
             URI uri = URI.create(configuredUrl);
+            String host = uri.getHost();
+            if (host == null) {
+                throw new IllegalStateException("DATABASE_URL must include a PostgreSQL host.");
+            }
+            String port = uri.getPort() < 0 ? "" : ":" + uri.getPort();
             String path = uri.getRawPath() == null ? "" : uri.getRawPath();
             String query = uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery();
-            jdbcUrl = "jdbc:postgresql://" + uri.getRawAuthority() + path + query;
+            jdbcUrl = "jdbc:postgresql://" + host + port + path + query;
             if (uri.getUserInfo() != null) {
                 String[] credentials = uri.getUserInfo().split(":", 2);
                 urlUsername = decode(credentials[0]);
