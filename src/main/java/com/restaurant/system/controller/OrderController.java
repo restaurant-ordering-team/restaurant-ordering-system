@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import java.security.Principal;
 
 import java.util.List;
 
@@ -43,6 +44,12 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('ADMIN','WAITER','CASHIER','PUBLIC_USER')")
     public ResponseEntity<ApiResponse<List<OrderResponse>>> getOrdersBySession(@PathVariable Long sessionId) {
         return ResponseEntity.ok(ApiResponse.success("Orders retrieved", orderService.getOrdersBySession(sessionId)));
+    }
+
+    @GetMapping("/mine")
+    @PreAuthorize("hasAnyRole('ADMIN','WAITER','KITCHEN_STAFF','CASHIER','PUBLIC_USER')")
+    public ResponseEntity<ApiResponse<List<OrderResponse>>> getMyOrders(Principal principal) {
+        return ResponseEntity.ok(ApiResponse.success("Your orders retrieved", orderService.getOrdersByUser(principal.getName())));
     }
 
     @PatchMapping("/{id}/status")

@@ -96,6 +96,14 @@ public class OrderServiceImplement implements OrderService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getOrdersByUser(String username) {
+        return orderRepository.findBySubmittedByUsernameOrderByCreatedAtDesc(username).stream()
+                .map(orderMapper::toResponse)
+                .toList();
+    }
+
+    @Override
     @Transactional
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus status) {
         OrderEntity order = findOrderOrThrow(orderId);

@@ -14,6 +14,7 @@ public interface OrderService {
     OrderResponse placeOrder(OrderRequest request);
     OrderResponse getOrder(Long orderId);
     List<OrderResponse> getOrdersBySession(Long sessionId);
+    List<OrderResponse> getOrdersByUser(String username);
     OrderResponse updateOrderStatus(Long orderId, OrderStatus status);
 
 
