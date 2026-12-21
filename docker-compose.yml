@@ -30,6 +30,7 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: gris@12pg
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in the backend .env file}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the backend .env file}
 
