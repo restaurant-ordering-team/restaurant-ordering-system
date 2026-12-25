@@ -38,7 +38,7 @@ public class OrderServiceImplement implements OrderService {
 
     @Override
     @Transactional
-    public OrderResponse placeOrder(OrderRequest request) {
+    public OrderResponse placeOrder(OrderRequest request, String submittedByUsername) {
         DiningSessionEntity session = diningSessionRepository.findById(request.getSessionId())
                 .orElseThrow(() -> new EntityNotFoundException("Session not found: " + request.getSessionId()));
 
@@ -46,8 +46,8 @@ public class OrderServiceImplement implements OrderService {
             throw new IllegalStateException("Cannot place an order on a session that is not open");
         }
 
-        UserEntity submitter = userRepository.findById(request.getSubmittedBy())
-                .orElseThrow(() -> new EntityNotFoundException("User not found: " + request.getSubmittedBy()));
+        UserEntity submitter = userRepository.findByUsername(submittedByUsername)
+                .orElseThrow(() -> new EntityNotFoundException("Authenticated user not found: " + submittedByUsername));
 
         OrderEntity order = new OrderEntity();
         order.setSession(session);

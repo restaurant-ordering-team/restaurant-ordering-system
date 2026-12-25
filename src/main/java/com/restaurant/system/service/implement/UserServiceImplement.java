@@ -93,7 +93,7 @@ public class UserServiceImplement implements UserService {
             throw new BadCredentialsException("Invalid username or password", error);
         }
         UserDetails userDetails = customUserDetailService.loadUserByUsername(identifier);
-        String token = jwtService.generateToken(userDetails);
+        String token = jwtService.generateToken(userDetails, login.isRememberMe());
         Set<String> roles = userDetails.getAuthorities()
                 .stream()
                 .map(GrantedAuthority::getAuthority)

@@ -117,7 +117,7 @@ public class DiningSessionService {
         session.setClosedAt(LocalDateTime.now());
         DiningSessionEntity saved = sessionRepository.save(session);
         tablesRepository.findById(session.getTableId()).ifPresent(table -> {
-            table.setStatus(TablesStatus.AVALIABLE);
+            table.setStatus(TablesStatus.AVAILABLE);
             tablesRepository.save(table);
         });
         auditLogService.record("DINING_SESSION_CLOSED", "DINING_SESSION", session.getId(), "Session closed");

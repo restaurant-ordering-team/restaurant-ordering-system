@@ -28,8 +28,9 @@ public class OrderController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN','WAITER','PUBLIC_USER')")
-    public ResponseEntity<ApiResponse<OrderResponse>> placeOrder(@Valid @RequestBody OrderRequest request) {
-        OrderResponse data = orderService.placeOrder(request);
+    public ResponseEntity<ApiResponse<OrderResponse>> placeOrder(
+            @Valid @RequestBody OrderRequest request, Principal principal) {
+        OrderResponse data = orderService.placeOrder(request, principal.getName());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Order placed successfully", data));
     }
@@ -41,7 +42,7 @@ public class OrderController {
     }
 
     @GetMapping("/session/{sessionId}")
-    @PreAuthorize("hasAnyRole('ADMIN','WAITER','CASHIER','PUBLIC_USER')")
+    @PreAuthorize("hasAnyRole('ADMIN','WAITER','KITCHEN_STAFF','CASHIER','PUBLIC_USER')")
     public ResponseEntity<ApiResponse<List<OrderResponse>>> getOrdersBySession(@PathVariable Long sessionId) {
         return ResponseEntity.ok(ApiResponse.success("Orders retrieved", orderService.getOrdersBySession(sessionId)));
     }

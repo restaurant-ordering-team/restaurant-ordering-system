@@ -449,7 +449,7 @@ class ControllerApiIntegrationTest {
         RestaurantTablesEntity table = RestaurantTablesEntity.builder()
                 .tableNumber(901L)
                 .seats(4L)
-                .status(TablesStatus.AVALIABLE)
+                .status(TablesStatus.AVAILABLE)
                 .address(addressEntity)
                 .build();
         table = restaurantTablesRepository.save(table);

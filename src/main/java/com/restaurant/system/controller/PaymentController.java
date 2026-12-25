@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/payments")
@@ -21,9 +22,10 @@ public class PaymentController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN','CASHIER')")
-    public ResponseEntity<ApiResponse<PaymentEntity>> receive(@Valid @RequestBody PaymentRequest request) {
+    public ResponseEntity<ApiResponse<PaymentEntity>> receive(
+            @Valid @RequestBody PaymentRequest request, Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Payment recorded", paymentService.receive(request)));
+                .body(ApiResponse.success("Payment recorded", paymentService.receive(request, principal.getName())));
     }
 
     @GetMapping("/session/{sessionId}")

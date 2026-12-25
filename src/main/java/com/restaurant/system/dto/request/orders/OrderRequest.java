@@ -13,9 +13,6 @@ public class OrderRequest {
     @NotNull
     private Long sessionId;      // must be exactly "sessionId"
 
-    @NotNull
-    private Long submittedBy;
-
     private String remarks;
 
     @NotEmpty

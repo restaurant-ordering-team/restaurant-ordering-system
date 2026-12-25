@@ -14,8 +14,6 @@ public class PaymentRequest {
     @NotNull
     private Long sessionId;
     @NotNull
-    private Long receivedBy;
-    @NotNull
     private PaymentMethod method;
     @NotNull @DecimalMin(value = "0.01") @Digits(integer = 8, fraction = 2)
     private BigDecimal amount;

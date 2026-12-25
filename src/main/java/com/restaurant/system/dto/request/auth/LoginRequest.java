@@ -23,6 +23,8 @@ public class LoginRequest {
     @Size(min = 8, message = "Password must be at least 8 characters")
     private String password;
 
+    private boolean rememberMe;
+
     public LoginRequest(String username, String password) {
         this.username = username;
         this.password = password;

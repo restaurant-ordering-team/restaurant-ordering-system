@@ -26,10 +26,17 @@ public class JwtService {
     @Value("${jwt.expiration}")
     private Long expiration;
 
+    @Value("${jwt.remember-me-expiration:2592000000}")
+    private Long rememberMeExpiration;
+
     private SecretKey siningKey(){
         return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
     }
     public String generateToken(UserDetails userDetails){
+        return generateToken(userDetails, false);
+    }
+
+    public String generateToken(UserDetails userDetails, boolean rememberMe){
         Map<String, Object> claims = new HashMap<>();
         claims.put("role", userDetails.getAuthorities()
                 .stream().map(GrantedAuthority::getAuthority)
@@ -38,7 +45,7 @@ public class JwtService {
                 .subject(userDetails.getUsername())
                 .issuedAt(new Date())
                 .signWith(siningKey())
-                .expiration(new Date(System.currentTimeMillis() + expiration))
+                .expiration(new Date(System.currentTimeMillis() + (rememberMe ? rememberMeExpiration : expiration)))
                 .compact();
 
     }

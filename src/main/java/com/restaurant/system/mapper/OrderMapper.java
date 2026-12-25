@@ -48,7 +48,7 @@ public class OrderMapper {
 
         return OrderResponse.builder()
                 .id(order.getId())
-                .sessionId(order.getId())
+                .sessionId(order.getSession().getId())
                 .submittedBy(order.getSubmittedBy().getId())
                 .status(order.getStatus())
                 .remarks(order.getRemarks())

@@ -7,6 +7,7 @@ import com.restaurant.system.enums.SessionStatus;
 import com.restaurant.system.exception.ResourceNotFoundException;
 import com.restaurant.system.repository.DiningSessionRepository;
 import com.restaurant.system.repository.PaymentRepository;
+import com.restaurant.system.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,12 +20,13 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PaymentService {
     private final PaymentRepository paymentRepository;
+    private final UserRepository userRepository;
     private final DiningSessionRepository sessionRepository;
     private final DiningSessionService diningSessionService;
     private final AuditLogService auditLogService;
 
     @Transactional
-    public PaymentEntity receive(PaymentRequest request) {
+    public PaymentEntity receive(PaymentRequest request, String receivedByUsername) {
         DiningSessionEntity session = sessionRepository.findById(request.getSessionId())
                 .orElseThrow(() -> new ResourceNotFoundException("Dining session not found: " + request.getSessionId()));
         if (session.getStatus() != SessionStatus.BUILD || session.getTotalAmount() == null)
@@ -39,9 +41,13 @@ public class PaymentService {
         if (request.getAmount().compareTo(remaining) > 0)
             throw new IllegalArgumentException("Payment amount cannot exceed remaining balance " + remaining);
 
+        Long receiverId = userRepository.findByUsername(receivedByUsername)
+                .orElseThrow(() -> new ResourceNotFoundException("Authenticated cashier not found: " + receivedByUsername))
+                .getId();
+
         PaymentEntity payment = new PaymentEntity();
         payment.setSessionId(session.getId());
-        payment.setReceivedBy(request.getReceivedBy());
+        payment.setReceivedBy(receiverId);
         payment.setMethod(request.getMethod());
         payment.setAmount(request.getAmount());
         payment.setAmountTendered(request.getAmountTendered());
@@ -51,7 +57,7 @@ public class PaymentService {
         auditLogService.record("PAYMENT_RECEIVED", "PAYMENT", payment.getId(),
                 "Received " + payment.getAmount() + " for session " + session.getId());
         if (alreadyPaid.add(payment.getAmount()).compareTo(session.getTotalAmount()) >= 0)
-            diningSessionService.closeAndReleaseTable(session, request.getReceivedBy());
+            diningSessionService.closeAndReleaseTable(session, receiverId);
         return payment;
     }
 

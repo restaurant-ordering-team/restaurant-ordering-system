@@ -11,7 +11,7 @@ import com.restaurant.system.enums.OrderStatus;
 import java.util.List;
 
 public interface OrderService {
-    OrderResponse placeOrder(OrderRequest request);
+    OrderResponse placeOrder(OrderRequest request, String submittedByUsername);
     OrderResponse getOrder(Long orderId);
     List<OrderResponse> getOrdersBySession(Long sessionId);
     List<OrderResponse> getOrdersByUser(String username);

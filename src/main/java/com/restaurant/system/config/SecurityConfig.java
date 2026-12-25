@@ -100,6 +100,7 @@ public class SecurityConfig {
 
                         // ---- Preflight, Swagger, errors ----
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui/**", "/swagger-ui.html",
                                 "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
@@ -157,6 +158,7 @@ public class SecurityConfig {
 
                         // ---- Tables ----
                         .requestMatchers(HttpMethod.GET, "/api/tables").hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.POST, "/api/tables").hasRole("ADMIN")
 
                         // ---- Addresses ----
                         .requestMatchers(HttpMethod.GET, "/api/address", "/api/address/{id}").hasAnyRole(ALL_ROLES)
@@ -166,7 +168,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/dining-sessions",
                                 "/api/dining-sessions/{id}"
-                        ).hasAnyRole("WAITER", "CASHIER", "ADMIN")
+                        ).hasAnyRole("WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/dining-sessions",
                                 "/api/dining-sessions/{id}/close",
