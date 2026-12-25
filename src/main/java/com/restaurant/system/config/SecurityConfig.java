@@ -60,8 +60,16 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(
-                List.of("http://localhost:3000", "http://localhost:5173"));
+        configuration.setAllowedOriginPatterns(List.of(
+                "http://localhost:3000", "http://127.0.0.1:3000",
+                "http://localhost:4173", "http://127.0.0.1:4173",
+                "http://localhost:5173", "http://127.0.0.1:5173",
+                "http://localhost:5174", "http://127.0.0.1:5174",
+                "http://localhost:5175", "http://127.0.0.1:5175",
+                "http://localhost:5176", "http://127.0.0.1:5176",
+                "http://localhost:5177", "http://127.0.0.1:5177",
+                "http://localhost:5178", "http://127.0.0.1:5178",
+                "http://localhost:5179", "http://127.0.0.1:5179"));
         configuration.setAllowedMethods(
                 List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(List.of("*"));
@@ -164,31 +172,39 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/address", "/api/address/{id}").hasAnyRole(ALL_ROLES)
                         .requestMatchers("/api/address/**").hasRole("ADMIN")
 
+                        // ---- Contact messages ----
+                        .requestMatchers(HttpMethod.POST, "/api/contact").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/contact").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/contact/{id}/status").hasRole("ADMIN")
+
                         // ---- Dining sessions ----
                         .requestMatchers(HttpMethod.GET,
                                 "/api/dining-sessions",
                                 "/api/dining-sessions/{id}"
                         ).hasAnyRole("WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN")
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/dining-sessions",
-                                "/api/dining-sessions/{id}/close",
-                                "/api/dining-sessions/{id}/bill"
-                        ).hasAnyRole("WAITER", "CASHIER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/dining-sessions")
+                        .hasAnyRole("WAITER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/dining-sessions/{id}/close")
+                        .hasAnyRole("CASHIER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/dining-sessions/{id}/bill")
+                        .hasAnyRole("WAITER", "CASHIER", "ADMIN")
 
                         // ---- Orders ----
                         .requestMatchers(HttpMethod.POST, "/api/orders")
-                        .hasAnyRole("PUBLIC_USER", "WAITER", "CASHIER", "ADMIN")
+                        .hasAnyRole("PUBLIC_USER", "WAITER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/orders/mine")
+                        .hasAnyRole(ALL_ROLES)
                         .requestMatchers(HttpMethod.GET,
                                 "/api/orders/{id}",
                                 "/api/orders/session/{sessionId}"
-                        ).hasAnyRole(ALL_ROLES)
+                        ).hasAnyRole("WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/orders/{id}/status",
                                 "/api/orders/{orderId}/items/{itemId}/status"
-                        ).hasAnyRole("WAITER", "KITCHEN_STAFF", "CASHIER", "ADMIN")
+                        ).hasAnyRole("WAITER", "KITCHEN_STAFF", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/orders/{orderId}/items/{itemId}/cancel"
-                        ).hasAnyRole("PUBLIC_USER", "WAITER", "CASHIER", "ADMIN")
+                        ).hasAnyRole("WAITER", "ADMIN")
 
                         // ---- Payments ----
                         .requestMatchers(HttpMethod.POST, "/api/payments")

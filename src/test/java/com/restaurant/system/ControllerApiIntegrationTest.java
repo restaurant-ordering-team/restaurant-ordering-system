@@ -341,6 +341,116 @@ class ControllerApiIntegrationTest {
     }
 
     @Test
+    void allRestaurantRolesRespectTheirApiPermissions() throws Exception {
+        String adminToken = loginAndGetToken(adminUsername, adminPassword);
+        Map<String, String> tokens = new java.util.LinkedHashMap<>();
+        tokens.put("ADMIN", adminToken);
+
+        for (String role : new String[]{"WAITER", "KITCHEN_STAFF", "CASHIER"}) {
+            String username = "role_test_" + role.toLowerCase();
+            String createBody = objectMapper.writeValueAsString(Map.of(
+                    "username", username,
+                    "email", username + "@example.com",
+                    "displayName", "Role test " + role,
+                    "password", "Password123!",
+                    "role", role
+            ));
+            mockMvc.perform(post("/api/users")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(createBody))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.role").value(role));
+            tokens.put(role, loginAndGetToken(username, "Password123!"));
+        }
+
+        String customerUsername = "role_test_customer";
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", customerUsername,
+                                "email", customerUsername + "@example.com",
+                                "password", "Password123!"))))
+                .andExpect(status().isCreated());
+        tokens.put("PUBLIC_USER", loginAndGetToken(customerUsername, "Password123!"));
+
+        for (Map.Entry<String, String> entry : tokens.entrySet()) {
+            String role = entry.getKey();
+            String token = entry.getValue();
+            boolean isAdmin = role.equals("ADMIN");
+            boolean isStaff = !role.equals("PUBLIC_USER");
+            boolean mayReadSessionOrders = isStaff;
+            boolean mayReadPayments = isAdmin || role.equals("WAITER") || role.equals("CASHIER");
+            boolean maySubmitOrder = isAdmin || role.equals("WAITER") || role.equals("PUBLIC_USER");
+
+            mockMvc.perform(get("/api/users")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().is(isAdmin ? 200 : 403));
+
+            mockMvc.perform(get("/api/dining-sessions")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().is(isStaff ? 200 : 403));
+
+            mockMvc.perform(get("/api/orders/session/99999999")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().is(mayReadSessionOrders ? 200 : 403));
+
+            mockMvc.perform(get("/api/orders/mine")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(get("/api/payments/session/99999999")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().is(mayReadPayments ? 404 : 403));
+
+            mockMvc.perform(post("/api/orders")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().is(maySubmitOrder ? 400 : 403));
+        }
+    }
+
+    @Test
+    void categoryMultipartFieldsBindAndContactMessagesReachTheAdminInbox() throws Exception {
+        String adminToken = loginAndGetToken(adminUsername, adminPassword);
+        String categoryName = "Contact test " + System.nanoTime();
+
+        mockMvc.perform(multipart("/api/categories")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("name", categoryName)
+                        .param("sortOrder", "2")
+                        .param("isActive", "true"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.name").value(categoryName))
+                .andExpect(jsonPath("$.data.sortOrder").value(2));
+
+        MvcResult contactResult = mockMvc.perform(post("/api/contact")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "Guest Test",
+                                "email", "guest-test@example.com",
+                                "subject", "Test message",
+                                "message", "Please call about tonight's reservation."))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.status").value("NEW"))
+                .andReturn();
+        long contactId = objectMapper.readTree(contactResult.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        mockMvc.perform(get("/api/contact")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].subject").value("Test message"));
+
+        mockMvc.perform(patch("/api/contact/{id}/status", contactId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("status", "IN_PROGRESS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("IN_PROGRESS"));
+    }
+
+    @Test
     void addressControllerCrudValidationSecurityAndTablesWorkSmoothly() throws Exception {
         String adminToken = loginAndGetToken(adminUsername, adminPassword);
 

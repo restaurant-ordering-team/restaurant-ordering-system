@@ -36,13 +36,13 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','WAITER','KITCHEN_STAFF','CASHIER','PUBLIC_USER')")
+    @PreAuthorize("hasAnyRole('ADMIN','WAITER','KITCHEN_STAFF','CASHIER')")
     public ResponseEntity<ApiResponse<OrderResponse>> getOrder(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success("Order retrieved", orderService.getOrder(id)));
     }
 
     @GetMapping("/session/{sessionId}")
-    @PreAuthorize("hasAnyRole('ADMIN','WAITER','KITCHEN_STAFF','CASHIER','PUBLIC_USER')")
+    @PreAuthorize("hasAnyRole('ADMIN','WAITER','KITCHEN_STAFF','CASHIER')")
     public ResponseEntity<ApiResponse<List<OrderResponse>>> getOrdersBySession(@PathVariable Long sessionId) {
         return ResponseEntity.ok(ApiResponse.success("Orders retrieved", orderService.getOrdersBySession(sessionId)));
     }
