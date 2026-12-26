@@ -14,6 +14,8 @@ public interface DiningSessionRepository extends JpaRepository<DiningSessionEnti
 
     Optional<DiningSessionEntity> findByTableIdAndStatus(Long tableId, SessionStatus status);
 
+    List<DiningSessionEntity> findByTableIdInAndStatus(Collection<Long> tableIds, SessionStatus status);
+
     boolean existsByTableIdAndStatusIn(Long tableId, Collection<SessionStatus> statuses);
 
     List<DiningSessionEntity> findByStatus(SessionStatus status);

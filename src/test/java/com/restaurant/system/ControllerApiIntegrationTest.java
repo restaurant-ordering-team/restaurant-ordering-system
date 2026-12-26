@@ -408,6 +408,17 @@ class ControllerApiIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{}"))
                     .andExpect(status().is(maySubmitOrder ? 400 : 403));
+
+            if (role.equals("PUBLIC_USER")) {
+                mockMvc.perform(post("/api/orders")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of(
+                                        "tableNumber", Long.MAX_VALUE,
+                                        "items", java.util.List.of(Map.of("menuItemId", 1, "quantity", 1))))))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.message").value("Table not found: " + Long.MAX_VALUE));
+            }
         }
     }
 

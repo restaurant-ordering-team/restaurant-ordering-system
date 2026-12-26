@@ -15,6 +15,7 @@ import com.restaurant.system.service.OrderService;
 import com.restaurant.system.service.AuditLogService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import com.restaurant.system.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,7 @@ public class OrderServiceImplement implements OrderService {
     private final OrderItemRepository orderItemRepository;
     private final UserRepository userRepository;
     private final DiningSessionRepository diningSessionRepository;
+    private final RestaurantTablesRepository restaurantTablesRepository;
     private final MenuItemRepository menuItemRepository;
     private final OrderMapper orderMapper;
     private final AuditLogService auditLogService;
@@ -39,8 +41,7 @@ public class OrderServiceImplement implements OrderService {
     @Override
     @Transactional
     public OrderResponse placeOrder(OrderRequest request, String submittedByUsername) {
-        DiningSessionEntity session = diningSessionRepository.findById(request.getSessionId())
-                .orElseThrow(() -> new EntityNotFoundException("Session not found: " + request.getSessionId()));
+        DiningSessionEntity session = resolveOrderSession(request);
 
         if (session.getStatus() != SessionStatus.OPEN) {
             throw new IllegalStateException("Cannot place an order on a session that is not open");
@@ -79,6 +80,33 @@ public class OrderServiceImplement implements OrderService {
         OrderEntity saved = orderRepository.save(order);
         auditLogService.record("ORDER_PLACED", "ORDER", saved.getId(), "Order placed for session " + session.getId());
         return orderMapper.toResponse(saved);
+    }
+
+    private DiningSessionEntity resolveOrderSession(OrderRequest request) {
+        if (request.getSessionId() != null) {
+            return diningSessionRepository.findById(request.getSessionId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Session not found: " + request.getSessionId()));
+        }
+
+        List<RestaurantTablesEntity> matchingTables =
+                restaurantTablesRepository.findByTableNumber(request.getTableNumber());
+        if (matchingTables.isEmpty()) {
+            throw new ResourceNotFoundException("Table not found: " + request.getTableNumber());
+        }
+
+        List<Long> tableIds = matchingTables.stream().map(RestaurantTablesEntity::getId).toList();
+        List<DiningSessionEntity> openSessions = diningSessionRepository
+                .findByTableIdInAndStatus(tableIds, SessionStatus.OPEN);
+        if (openSessions.isEmpty()) {
+            throw new IllegalStateException(
+                    "Table " + request.getTableNumber() + " has no open dining session. Ask a waiter to open the table before ordering.");
+        }
+        if (openSessions.size() > 1) {
+            throw new IllegalStateException(
+                    "More than one open session matches table " + request.getTableNumber() + ". Ask staff for the session ID.");
+        }
+        return openSessions.getFirst();
     }
 
     @Override
