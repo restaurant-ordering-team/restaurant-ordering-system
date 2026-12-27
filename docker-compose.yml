@@ -33,6 +33,10 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in the backend .env file}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the backend .env file}
+      MENU_IMAGE_DIR: /app/uploads/menu-items
+    volumes:
+      - menu_uploads:/app/uploads/menu-items
 
 volumes:
   db_data:
+  menu_uploads:

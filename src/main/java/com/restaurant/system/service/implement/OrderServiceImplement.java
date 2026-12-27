@@ -47,8 +47,12 @@ public class OrderServiceImplement implements OrderService {
             throw new IllegalStateException("Cannot place an order on a session that is not open");
         }
 
-        UserEntity submitter = userRepository.findByUsername(submittedByUsername)
-                .orElseThrow(() -> new EntityNotFoundException("Authenticated user not found: " + submittedByUsername));
+        UserEntity submitter = null;
+        if (submittedByUsername != null) {
+            submitter = userRepository.findByUsername(submittedByUsername)
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Authenticated user not found: " + submittedByUsername));
+        }
 
         OrderEntity order = new OrderEntity();
         order.setSession(session);

@@ -3,6 +3,7 @@ package com.restaurant.system.dto.request.orders;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.Valid;
 import lombok.*;
 
 import java.util.List;
@@ -19,6 +20,7 @@ public class OrderRequest {
     private String remarks;
 
     @NotEmpty
+    @Valid
     private List<OrderItemRequest> items;
 
     @AssertTrue(message = "A session ID or table number is required")

@@ -110,6 +110,7 @@ public class SecurityConfig {
                         // ---- Preflight, Swagger, errors ----
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/uploads/menu-items/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui/**", "/swagger-ui.html",
                                 "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
@@ -166,6 +167,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/menu-items/**").hasRole("ADMIN")
 
                         // ---- Tables ----
+                        .requestMatchers(HttpMethod.GET, "/api/tables/public").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/tables").hasAnyRole(ALL_ROLES)
                         .requestMatchers(HttpMethod.POST, "/api/tables").hasRole("ADMIN")
 
@@ -192,7 +194,7 @@ public class SecurityConfig {
 
                         // ---- Orders ----
                         .requestMatchers(HttpMethod.POST, "/api/orders")
-                        .hasAnyRole("PUBLIC_USER", "WAITER", "ADMIN")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/orders/mine")
                         .hasAnyRole(ALL_ROLES)
                         .requestMatchers(HttpMethod.GET,

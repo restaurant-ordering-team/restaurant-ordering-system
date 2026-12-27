@@ -2,6 +2,7 @@ package com.restaurant.system.controller;
 
 import com.restaurant.system.dto.request.RestaurantTableRequest;
 import com.restaurant.system.dto.response.ApiResponse;
+import com.restaurant.system.dto.response.PublicTableResponse;
 import com.restaurant.system.entity.AddressEntity;
 import com.restaurant.system.entity.RestaurantTablesEntity;
 import com.restaurant.system.repository.AddressRepository;
@@ -33,6 +34,15 @@ public class RestaurantTablesController {
     @PreAuthorize("hasAnyRole('ADMIN','WAITER','CASHIER','KITCHEN_STAFF','PUBLIC_USER')")
     public ResponseEntity<ApiResponse<List<RestaurantTablesEntity>>> list() {
         return ResponseEntity.ok(ApiResponse.success("Tables retrieved", repository.findAll()));
+    }
+
+    @GetMapping("/public")
+    public ResponseEntity<ApiResponse<List<PublicTableResponse>>> publicList() {
+        List<PublicTableResponse> tables = repository.findAll().stream()
+                .map(table -> new PublicTableResponse(table.getTableNumber(), table.getSeats()))
+                .sorted(java.util.Comparator.comparing(PublicTableResponse::tableNumber))
+                .toList();
+        return ResponseEntity.ok(ApiResponse.success("Public tables retrieved", tables));
     }
 
     @PostMapping

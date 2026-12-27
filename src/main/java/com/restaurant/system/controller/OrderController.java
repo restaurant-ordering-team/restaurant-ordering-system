@@ -27,10 +27,10 @@ public class OrderController {
     // ---------- Order ----------
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','WAITER','PUBLIC_USER')")
     public ResponseEntity<ApiResponse<OrderResponse>> placeOrder(
             @Valid @RequestBody OrderRequest request, Principal principal) {
-        OrderResponse data = orderService.placeOrder(request, principal.getName());
+        OrderResponse data = orderService.placeOrder(request,
+                principal == null ? null : principal.getName());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Order placed successfully", data));
     }
