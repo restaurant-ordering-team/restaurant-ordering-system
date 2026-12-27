@@ -10,6 +10,9 @@ import java.util.Map;
 
 @Configuration("CloudinaryConfiguration")
 public class CloudConfig {
+    @Value("${cloudinary.url:}")
+    private String cloudinaryUrl;
+
     @Value("${cloudinary.cloud-name:}")
     private String cloudName;
 
@@ -20,6 +23,10 @@ public class CloudConfig {
 
     @Bean("cloudinaryClient")
     public Cloudinary cloudinary() {
+        if (cloudinaryUrl != null && !cloudinaryUrl.isBlank()) {
+            return new Cloudinary(cloudinaryUrl.trim());
+        }
+
         Map<String, Object> cloud = new HashMap<>();
         cloud.put("cloud_name", cloudName);
         cloud.put("api_key", apiKey);
