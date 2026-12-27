@@ -12,7 +12,6 @@ import com.restaurant.system.repository.MenuItemImageRepository;
 import com.restaurant.system.repository.MenuItemRepository;
 import com.restaurant.system.service.AuditLogService;
 import com.restaurant.system.service.ImageStorageService;
-import com.restaurant.system.service.LocalMenuImageStorageService;
 import com.restaurant.system.service.MenuItemService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,13 +25,14 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class MenuItemServiceImplement implements MenuItemService {
+    private static final String IMAGE_FOLDER = "restaurant/menu-items";
     private static final int MAX_IMAGES = 5;
     private static final long MAX_FILE_SIZE = 5L * 1024 * 1024; // 5 MB
 
     private final MenuItemRepository  menuItemRepository;
     private final MenuItemMapper menuItemMapper;
     private final CategoryRepository  categoryRepository;
-    private final LocalMenuImageStorageService imageStorageService;
+    private final ImageStorageService imageStorageService;
 
 
     @Override
@@ -69,7 +69,7 @@ public class MenuItemServiceImplement implements MenuItemService {
         List<ImageStorageService.UploadedImage> uploaded = new ArrayList<>();
         try {
             for (MultipartFile file : files) {
-                uploaded.add(imageStorageService.upload(file));
+                uploaded.add(imageStorageService.upload(file, IMAGE_FOLDER));
             }
             int order = 0;
 
@@ -125,7 +125,7 @@ public class MenuItemServiceImplement implements MenuItemService {
         List<ImageStorageService.UploadedImage> uploaded = new ArrayList<>();
         try {
             for (MultipartFile file : files) {
-                uploaded.add(imageStorageService.upload(file));
+                uploaded.add(imageStorageService.upload(file, IMAGE_FOLDER));
             }
             for (ImageStorageService.UploadedImage up : uploaded) {
                 item.getImages().add(newImage(item, up, nextOrder++, !hasPrimary));
