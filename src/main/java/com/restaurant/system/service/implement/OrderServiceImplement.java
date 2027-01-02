@@ -99,18 +99,41 @@ public class OrderServiceImplement implements OrderService {
             throw new ResourceNotFoundException("Table not found: " + request.getTableNumber());
         }
 
-        List<Long> tableIds = matchingTables.stream().map(RestaurantTablesEntity::getId).toList();
-        List<DiningSessionEntity> openSessions = diningSessionRepository
-                .findByTableIdInAndStatus(tableIds, SessionStatus.OPEN);
-        if (openSessions.isEmpty()) {
+        if (matchingTables.size() > 1) {
             throw new IllegalStateException(
-                    "Table " + request.getTableNumber() + " has no open dining session. Ask a waiter to open the table before ordering.");
+                    "More than one restaurant table uses number " + request.getTableNumber() + ". Ask staff for help.");
         }
+
+        RestaurantTablesEntity table = matchingTables.getFirst();
+        List<DiningSessionEntity> openSessions = diningSessionRepository
+                .findByTableIdInAndStatus(List.of(table.getId()), SessionStatus.OPEN);
         if (openSessions.size() > 1) {
             throw new IllegalStateException(
-                    "More than one open session matches table " + request.getTableNumber() + ". Ask staff for the session ID.");
+                    "More than one open session matches table " + request.getTableNumber() + ". Ask staff for help.");
         }
-        return openSessions.getFirst();
+        if (!openSessions.isEmpty()) return openSessions.getFirst();
+
+        List<DiningSessionEntity> billingSessions = diningSessionRepository
+                .findByTableIdInAndStatus(List.of(table.getId()), SessionStatus.BUILD);
+        if (!billingSessions.isEmpty()) {
+            throw new IllegalStateException(
+                    "Table " + request.getTableNumber() + " is being checked out. Please ask restaurant staff for help.");
+        }
+
+        // Guest checkout can open its own table session. System actor 0 distinguishes
+        // customer-opened sessions from staff-opened sessions without blocking kitchen orders.
+        DiningSessionEntity guestSession = new DiningSessionEntity();
+        guestSession.setTableId(table.getId());
+        guestSession.setOpenedBy(0L);
+        guestSession.setGuestCount(1);
+        guestSession.setStatus(SessionStatus.OPEN);
+        guestSession.setOpenedAt(LocalDateTime.now());
+        table.setStatus(com.restaurant.system.enums.TablesStatus.OCCUPIED);
+        restaurantTablesRepository.save(table);
+        DiningSessionEntity savedSession = diningSessionRepository.save(guestSession);
+        auditLogService.record("DINING_SESSION_OPENED", "DINING_SESSION", savedSession.getId(),
+                "Opened automatically for customer checkout at table " + request.getTableNumber());
+        return savedSession;
     }
 
     @Override

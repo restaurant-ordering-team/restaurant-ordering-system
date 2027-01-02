@@ -26,7 +26,7 @@ public class OrderEntity {
     private DiningSessionEntity session;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "submitted_by")
+    @JoinColumn(name = "submitted_by", nullable = true)
     private UserEntity submittedBy;
 
     @Enumerated(EnumType.STRING)
